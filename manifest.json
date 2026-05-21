@@ -1,0 +1,16 @@
+{
+  "name": "库迪定制版俄罗斯方块",
+  "short_name": "库迪方块",
+  "start_url": "index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111111",
+  "theme_color": "#fe2c55",
+  "icons": [
+    {
+      "src": "https://img.icons8.com/color/192/000000/tetris.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

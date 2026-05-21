@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>库迪斯内克定制版-俄罗斯方块</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="库迪方块">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+        body { background: #111; font-family: 'Helvetica Neue', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
+        #game-container { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 340px; padding: 10px; }
+        #score-board { color: #fff; font-size: 20px; font-weight: bold; margin-bottom: 10px; background: #222; padding: 5px 20px; border-radius: 20px; border: 1px solid #444; }
+        canvas { background: #000; border: 4px solid #333; border-radius: 8px; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
+        #controls { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 15px; padding: 0 10px; }
+        .btn { background: #333; color: white; border: none; padding: 15px 0; font-size: 20px; font-weight: bold; border-radius: 12px; text-align: center; box-shadow: 0 4px #222; }
+        .btn:active { background: #555; transform: translateY(2px); box-shadow: 0 2px #222; }
+        .btn-rotate { grid-column: 2; background: #fe2c55; box-shadow: 0 4px #aa1c3a; }
+        .btn-rotate:active { background: #ff4a6f; box-shadow: 0 2px #aa1c3a; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="score-board">得分: <span id="score">0</span></div>
+    <canvas id="tetris" width="300" height="600"></canvas>
+    <div id="controls">
+        <td></td>
+        <button class="btn btn-rotate" id="btn-up">变形</button>
+        <td></td>
+        <button class="btn" id="btn-left">◀ 左</button>
+        <button class="btn" id="btn-down">▼ 下</button>
+        <button class="btn" id="btn-right">右 ▶</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('tetris');
+const context = canvas.getContext('2d');
+const scoreElement = document.getElementById('score');
+const ROW = 20, COL = 10, SIZE = 30;
+
+const SHAPES = {
+    'I': [[1,1,1,1]], 'O': [[1,1],[1,1]], 'T': [[0,1,0],[1,1,1]],
+    'S': [[0,1,1],[1,1,0]], 'Z': [[1,1,0],[0,1,1]], 'J': [[1,0,0],[1,1,1]], 'L': [[0,0,1],[1,1,1]]
+};
+const COLORS = { 'I': 'cyan', 'O': 'yellow', 'T': 'purple', 'S': 'green', 'Z': 'red', 'J': 'blue', 'L': 'orange' };
+let map = Array.from({length: ROW}, () => Array(COL).fill(0));
+let score = 0;
+let player = { pos: {x: 0, y: 0}, matrix: null, color: '' };
+
+function createPiece(type) {
+    player.matrix = SHAPES[type];
+    player.color = COLORS[type];
+    player.pos.y = 0;
+    player.pos.x = Math.floor((COL - player.matrix[0].length) / 2);
+    if (collide()) {
+        alert("GAME OVER! 得分: " + score);
+        map.forEach(row => row.fill(0));
+        score = 0;
+        updateScore();
+    }
+}
+
+function collide() {
+    const [m, o] = [player.matrix, player.pos];
+    for (let y = 0; y < m.length; ++y) {
+        for (let x = 0; x < m[y].length; ++x) {
+            if (m[y][x] !== 0 && (map[y + o.y] && map[y + o.y][x + o.x]) !== 0) { return true; }
+        }
+    }
+    return false;
+}
+
+function merge() {
+    player.matrix.forEach((row, y) => {
+        row.forEach((value, x) => { if (value !== 0) { map[y + player.pos.y][x + player.pos.x] = player.color; } });
+    });
+}
+
+function draw() {
+    context.fillStyle = '#000';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    map.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                context.fillStyle = value;
+                context.fillRect(x * SIZE, y * SIZE, SIZE - 1, SIZE - 1);
+            }
+        });
+    });
+    // 画掉落方块
+    player.matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                context.fillStyle = player.color;
+                context.fillRect((x + player.pos.x) * SIZE, (y + player.pos.y) * SIZE, SIZE - 1, SIZE - 1);
+            }
+        });
+    });
+}
+
+function playerDrop() {
+    player.pos.y++;
+    if (collide()) { player.pos.y--; merge(); arenaSweep(); resetPiece(); }
+    dropCounter = 0;
+}
+
+function playerMove(dir) { player.pos.x += dir; if (collide()) { player.pos.x -= dir; } }
+
+function playerRotate() {
+    const matrix = player.matrix;
+    for (let y = 0; y < matrix.length; ++y) {
+        for (let x = 0; x < y; ++x) { [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]]; }
+    }
+    matrix.forEach(row => row.reverse());
+    if (collide()) { matrix.forEach(row => row.reverse()); }
+}
+
+function arenaSweep() {
+    let rowCount = 1;
+    outer: for (let y = map.length - 1; y > 0; --y) {
+        for (let x = 0; x < map[y].length; ++x) { if (map[y][x] === 0) { continue outer; } }
+        const row = map.splice(y, 1)[0].fill(0);
+        map.unshift(row);
+        ++y;
+        score += rowCount * 100;
+    }
+    updateScore();
+}
+
+function updateScore() { scoreElement.innerText = score; }
+function resetPiece() { createPiece('ILJOTSZ'[7 * Math.random() | 0]); }
+
+let dropCounter = 0, dropInterval = 1000, lastTime = 0;
+function update(time = 0) {
+    const deltaTime = time - lastTime; lastTime = time; dropCounter += deltaTime;
+    if (dropCounter > dropInterval) { playerDrop(); }
+    draw(); requestAnimationFrame(update);
+}
+
+document.getElementById('btn-left').addEventListener('click', () => { playerMove(-1); draw(); });
+document.getElementById('btn-right').addEventListener('click', () => { playerMove(1); draw(); });
+document.getElementById('btn-down').addEventListener('click', () => { playerDrop(); draw(); });
+document.getElementById('btn-up').addEventListener('click', () => { playerRotate(); draw(); });
+
+resetPiece(); update();
+
+// ⬇️ 激活离线App守护神
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+</script>
+</body>
+</html>
